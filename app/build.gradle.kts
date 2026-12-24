@@ -35,6 +35,6 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.5.2")
     implementation("androidx.camera:camera-lifecycle:1.5.2")
     implementation("androidx.camera:camera-view:1.5.2")
-    implementation("com.google.ai.edge.litert:litert:2.1.2")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

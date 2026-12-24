@@ -1,0 +1,13 @@
+Open Images V7 detector attribution and terms
+
+Bundled model
+- File: openimages_ed_s_640.onnx
+- Source: https://huggingface.co/leeyunjai/easydetect-hub/tree/main/openimages/ed-s-640
+- Model: easydetect ed-s, fine-tuned on Open Images V7 (601 classes), 640 x 640.
+- Model base: Apache License 2.0. The ed-s base, D-FINE components, and PP-HGNetV2 components are listed by the model publisher as Apache-2.0. See LICENSE-EASYDETECT.txt.
+- Dataset terms: Open Images V7 box annotations are CC BY 4.0 (Google LLC); source photographs are listed by their owners as CC BY 2.0.
+- Dataset credit: “Open Images V7 by Google LLC, boxes under CC BY 4.0; pictures listed by their owners as CC BY 2.0.”
+- Dataset source: https://storage.googleapis.com/openimages/web/index.html
+- Dataset paper: A. Kuznetsova et al., “The Open Images Dataset V4,” International Journal of Computer Vision, 2020. https://arxiv.org/abs/1811.00982
+
+The app bundles the detector weights and class names. Inference is performed locally with ONNX Runtime for Android; camera frames are not uploaded.

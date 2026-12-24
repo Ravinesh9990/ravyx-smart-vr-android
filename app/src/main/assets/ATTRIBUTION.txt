@@ -1,0 +1,14 @@
+Open Images V7 detector attribution
+
+Model: openimages_ed_s_640.onnx (ed-s, 640 x 640, 601 categories)
+Model source: https://huggingface.co/leeyunjai/easydetect-hub/tree/main/openimages/ed-s-640
+Model base license: Apache License 2.0. See LICENSE-EASYDETECT.txt.
+Model base components listed by the publisher: ed-s; D-FINE; PP-HGNetV2 from PaddleDetection.
+
+Dataset: Open Images V7.
+Dataset attribution: “Open Images V7 by Google LLC, boxes under CC BY 4.0; pictures listed by their owners as CC BY 2.0.”
+Dataset terms: box annotations CC BY 4.0; images have per-image terms listed by their owners as CC BY 2.0.
+Dataset source: https://storage.googleapis.com/openimages/web/index.html
+Dataset paper: A. Kuznetsova et al., “The Open Images Dataset V4,” IJCV 2020. https://arxiv.org/abs/1811.00982
+
+Inference: ONNX Runtime for Android, entirely on-device. The model asset is about 42.3 MB.
