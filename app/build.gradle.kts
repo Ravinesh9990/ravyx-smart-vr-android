@@ -16,6 +16,8 @@ android {
         versionName = "0.1.0"
     }
     buildFeatures { compose = true }
+    // Keep the original reference files locally without shipping the replaced model.
+    androidResources { ignoreAssetsPattern = "rogue_bandit.glb:NOTICE-WEAPON.txt" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -36,5 +38,6 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.5.2")
     implementation("androidx.camera:camera-view:1.5.2")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    implementation("com.google.mediapipe:tasks-vision:1.1.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

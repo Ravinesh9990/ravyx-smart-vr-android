@@ -1,0 +1,6 @@
+ROGUE Bandit - Valorant Skin
+User-supplied GLB, copied without modifying the source model.
+Author metadata: neumann (https://sketchfab.com/neumann18)
+Source metadata: https://sketchfab.com/3d-models/rogue-bandit-valorant-skin-bf8e182609b3483b98a072debc54be06
+License metadata: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Rendered at a different scale and orientation in the app.

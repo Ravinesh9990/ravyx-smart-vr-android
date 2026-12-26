@@ -3,15 +3,40 @@ package com.ravyx.smartvr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.os.SystemClock
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.vision.core.RunningMode
+import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import java.io.Closeable
 import java.nio.FloatBuffer
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+enum class DetectorModel(
+    val displayName: String,
+    val description: String,
+    val minimumFrameIntervalMillis: Long,
+) {
+    STANDARD("Standard", "EfficientDet Lite2 · 80 common categories", 100L),
+    ADVANCED("Advanced", "Open Images V7 · 601 categories · slower", 300L),
+}
+
+data class DetectionSettings(
+    val model: DetectorModel = DetectorModel.STANDARD,
+    val threshold: Float = DEFAULT_THRESHOLD,
+) {
+    companion object {
+        const val DEFAULT_THRESHOLD = 0.45f
+        const val MIN_THRESHOLD = 0.20f
+        const val MAX_THRESHOLD = 0.80f
+    }
+}
 
 data class Detection(
     val label: String,
@@ -22,7 +47,52 @@ data class Detection(
     val bottom: Float,
 )
 
-class OpenImagesDetector(context: Context) : Closeable {
+private interface FrameDetector : Closeable {
+    fun detect(bitmap: Bitmap, threshold: Float): List<Detection>
+}
+
+private class StandardObjectDetector(context: Context) : FrameDetector {
+    private val detector = ObjectDetector.createFromOptions(
+        context,
+        ObjectDetector.ObjectDetectorOptions.builder()
+            .setBaseOptions(BaseOptions.builder().setModelAssetPath(STANDARD_MODEL_ASSET).build())
+            .setRunningMode(RunningMode.IMAGE)
+            .setScoreThreshold(MODEL_FLOOR_THRESHOLD)
+            .setMaxResults(MAX_DETECTIONS)
+            .build(),
+    )
+
+    override fun detect(bitmap: Bitmap, threshold: Float): List<Detection> {
+        return detector.detect(BitmapImageBuilder(bitmap).build()).detections().mapNotNull { detection ->
+            val category = detection.categories().maxByOrNull { it.score() } ?: return@mapNotNull null
+            if (category.score() < threshold) return@mapNotNull null
+            val box = detection.boundingBox()
+            if (bitmap.width <= 0 || bitmap.height <= 0 || box.width() <= 0 || box.height() <= 0) {
+                return@mapNotNull null
+            }
+            Detection(
+                label = category.categoryName().ifBlank { "Unknown object" },
+                confidence = category.score().coerceIn(0f, 1f),
+                left = (box.left.toFloat() / bitmap.width).coerceIn(0f, 1f),
+                top = (box.top.toFloat() / bitmap.height).coerceIn(0f, 1f),
+                right = (box.right.toFloat() / bitmap.width).coerceIn(0f, 1f),
+                bottom = (box.bottom.toFloat() / bitmap.height).coerceIn(0f, 1f),
+            )
+        }
+    }
+
+    override fun close() {
+        detector.close()
+    }
+
+    private companion object {
+        const val STANDARD_MODEL_ASSET = "efficientdet_lite2.tflite"
+        const val MODEL_FLOOR_THRESHOLD = 0.05f
+        const val MAX_DETECTIONS = 30
+    }
+}
+
+private class OpenImagesDetector(context: Context) : FrameDetector {
     private val environment = OrtEnvironment.getEnvironment()
     private val labels = context.assets.open(LABELS_ASSET).bufferedReader().use { reader ->
         org.json.JSONObject(reader.readText())
@@ -46,7 +116,7 @@ class OpenImagesDetector(context: Context) : Closeable {
         }
     }
 
-    fun detect(bitmap: Bitmap): List<Detection> {
+    override fun detect(bitmap: Bitmap, threshold: Float): List<Detection> {
         require(bitmap.width > 0 && bitmap.height > 0) { "Camera returned an empty frame." }
         val resized = Bitmap.createScaledBitmap(bitmap, INPUT_SIZE, INPUT_SIZE, true)
         try {
@@ -82,7 +152,7 @@ class OpenImagesDetector(context: Context) : Closeable {
                                 classIndex = index
                             }
                         }
-                        if (classIndex < 0 || confidence < CONFIDENCE_THRESHOLD) continue
+                        if (classIndex < 0 || confidence < threshold) continue
 
                         val box = boxes[0][query]
                         val centerX = box[0]
@@ -136,40 +206,60 @@ class OpenImagesDetector(context: Context) : Closeable {
         return if (union > 0f) intersection / union else 0f
     }
 
-    companion object {
-        private const val MODEL_ASSET = "openimages_ed_s_640.onnx"
-        private const val LABELS_ASSET = "openimages_ed_s_640.names.json"
-        private const val MODEL_BYTES = 42_301_473L
-        private const val INPUT_NAME = "images"
-        private const val BOXES_OUTPUT = "boxes"
-        private const val SCORES_OUTPUT = "scores"
-        private const val INPUT_SIZE = 640
-        private const val CONFIDENCE_THRESHOLD = 0.35f
-        private const val NMS_IOU_THRESHOLD = 0.7f
-        private const val MAX_DETECTIONS = 30
-        private const val INFERENCE_THREADS = 4
+    private companion object {
+        const val MODEL_ASSET = "openimages_ed_s_640.onnx"
+        const val LABELS_ASSET = "openimages_ed_s_640.names.json"
+        const val MODEL_BYTES = 42_301_473L
+        const val INPUT_NAME = "images"
+        const val BOXES_OUTPUT = "boxes"
+        const val SCORES_OUTPUT = "scores"
+        const val INPUT_SIZE = 640
+        const val NMS_IOU_THRESHOLD = 0.7f
+        const val MAX_DETECTIONS = 30
+        const val INFERENCE_THREADS = 2
     }
 }
 
 class CameraFrameAnalyzer(
     context: Context,
+    private val settingsProvider: () -> DetectionSettings,
     private val includePreviewFrame: () -> Boolean,
     private val onResult: (List<Detection>, Int, Int, Bitmap?) -> Unit,
     private val onError: (String) -> Unit,
 ) : ImageAnalysis.Analyzer, Closeable {
     private val appContext = context.applicationContext
-    @Volatile private var detector: OpenImagesDetector? = null
-    @Volatile private var failed = false
+    private var detector: FrameDetector? = null
+    private var activeModel: DetectorModel? = null
+    private var failedModel: DetectorModel? = null
+    private var lastProcessedAt = 0L
 
     override fun analyze(image: ImageProxy) {
+        val settings = settingsProvider()
+        if (failedModel == settings.model) {
+            image.close()
+            return
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastProcessedAt < settings.model.minimumFrameIntervalMillis) {
+            image.close()
+            return
+        }
+        lastProcessedAt = now
+
         var bitmap: Bitmap? = null
         try {
-            if (failed) return
             bitmap = image.toRgbaBitmap().rotate(image.imageInfo.rotationDegrees)
-            val activeDetector = detector ?: synchronized(this) {
-                detector ?: OpenImagesDetector(appContext).also { detector = it }
+            if (activeModel != settings.model) {
+                detector?.close()
+                detector = when (settings.model) {
+                    DetectorModel.STANDARD -> StandardObjectDetector(appContext)
+                    DetectorModel.ADVANCED -> OpenImagesDetector(appContext)
+                }
+                activeModel = settings.model
             }
-            val detections = activeDetector.detect(bitmap)
+            val detections = requireNotNull(detector).detect(bitmap, settings.threshold)
+            failedModel = null
             val previewFrame = if (includePreviewFrame()) {
                 val scale = minOf(1f, 480f / maxOf(bitmap.width, bitmap.height))
                 Bitmap.createScaledBitmap(
@@ -183,7 +273,7 @@ class CameraFrameAnalyzer(
             }
             onResult(detections, bitmap.width, bitmap.height, previewFrame)
         } catch (error: Exception) {
-            failed = true
+            failedModel = settings.model
             onError(error.message?.let { "Object detector error: $it" } ?: "Object detector could not process the camera frame.")
         } finally {
             bitmap?.recycle()
@@ -194,6 +284,8 @@ class CameraFrameAnalyzer(
     override fun close() {
         detector?.close()
         detector = null
+        activeModel = null
+        failedModel = null
     }
 }
 
