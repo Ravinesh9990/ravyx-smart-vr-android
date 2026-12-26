@@ -1,14 +1,23 @@
-Open Images V7 detector attribution
+RAVYX Smart VR offline model attribution
 
-Model: openimages_ed_s_640.onnx (ed-s, 640 x 640, 601 categories)
-Model source: https://huggingface.co/leeyunjai/easydetect-hub/tree/main/openimages/ed-s-640
-Model base license: Apache License 2.0. See LICENSE-EASYDETECT.txt.
-Model base components listed by the publisher: ed-s; D-FINE; PP-HGNetV2 from PaddleDetection.
+Standard model
+- File: efficientdet_lite2.tflite
+- Source: https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/int8/latest/efficientdet_lite2.tflite
+- Model card: https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite2
+- Format: MediaPipe Tasks object detector, int8, 448 x 448 RGB input, embedded model metadata and COCO labels.
+- SHA-256: b3f50554cb0ea559e90328845f7d9ba4d13c8bff372914d24e06bc8bb72fa896
+- License: Apache License 2.0. See LICENSE-EFFICIENTDET.txt.
+- Attribution: EfficientDet by Mingxing Tan, Ruoming Pang, and Quoc V. Le, “EfficientDet: Scalable and Efficient Object Detection,” CVPR 2020; Google MediaPipe / TensorFlow conversion.
+- Dataset: COCO, 80 active object categories across 90 label slots.
 
-Dataset: Open Images V7.
-Dataset attribution: “Open Images V7 by Google LLC, boxes under CC BY 4.0; pictures listed by their owners as CC BY 2.0.”
-Dataset terms: box annotations CC BY 4.0; images have per-image terms listed by their owners as CC BY 2.0.
-Dataset source: https://storage.googleapis.com/openimages/web/index.html
-Dataset paper: A. Kuznetsova et al., “The Open Images Dataset V4,” IJCV 2020. https://arxiv.org/abs/1811.00982
+Advanced model
+- File: openimages_ed_s_640.onnx (ed-s, 640 x 640, 601 categories)
+- Source: https://huggingface.co/leeyunjai/easydetect-hub/tree/main/openimages/ed-s-640
+- Model base license: Apache License 2.0. See LICENSE-EASYDETECT.txt.
+- Model base components listed by the publisher: ed-s; D-FINE; PP-HGNetV2 from PaddleDetection.
+- Dataset: Open Images V7. Box annotations are CC BY 4.0; source photographs are listed by their owners as CC BY 2.0.
+- Dataset attribution: “Open Images V7 by Google LLC, boxes under CC BY 4.0; pictures listed by their owners as CC BY 2.0.”
+- Dataset source: https://storage.googleapis.com/openimages/web/index.html
+- Dataset paper: A. Kuznetsova et al., “The Open Images Dataset V4,” IJCV 2020. https://arxiv.org/abs/1811.00982
 
-Inference: ONNX Runtime for Android, entirely on-device. The model asset is about 42.3 MB.
+Both detectors run fully on-device. Camera frames are not uploaded.

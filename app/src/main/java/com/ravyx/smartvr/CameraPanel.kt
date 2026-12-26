@@ -31,16 +31,25 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 
 @Composable
-fun CameraPanel(modifier: Modifier = Modifier, vrMode: Boolean = false) {
+fun CameraPanel(
+    modifier: Modifier = Modifier,
+    vrMode: Boolean = false,
+    settings: DetectionSettings = DetectionSettings(),
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val includePreviewFrame = remember { AtomicBoolean(vrMode) }
-    SideEffect { includePreviewFrame.set(vrMode) }
+    val settingsReference = remember { AtomicReference(settings) }
+    SideEffect {
+        includePreviewFrame.set(vrMode)
+        settingsReference.set(settings)
+    }
 
     val previewView = remember(context) {
         PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
@@ -72,6 +81,7 @@ fun CameraPanel(modifier: Modifier = Modifier, vrMode: Boolean = false) {
                     .build()
                 val frameAnalyzer = CameraFrameAnalyzer(
                     context = context,
+                    settingsProvider = { settingsReference.get() },
                     includePreviewFrame = { includePreviewFrame.get() },
                     onResult = { currentDetections, width, height, currentPreviewFrame ->
                         mainExecutor.execute {
@@ -98,7 +108,7 @@ fun CameraPanel(modifier: Modifier = Modifier, vrMode: Boolean = false) {
 
         onDispose {
             provider?.unbindAll()
-            analyzer?.close()
+            analysisExecutor.execute { analyzer?.close() }
             analysisExecutor.shutdown()
         }
     }
@@ -107,8 +117,8 @@ fun CameraPanel(modifier: Modifier = Modifier, vrMode: Boolean = false) {
         cameraError != null -> cameraError!!
         detectorError != null -> detectorError!!
         vrMode && previewFrame == null -> "Preparing VR view…"
-        frameWidth == 0 -> "Loading offline EfficientDet Lite2…"
-        detections.isEmpty() -> "Scanning offline · no objects above 40%"
+        frameWidth == 0 -> "Loading offline ${settings.model.displayName} model…"
+        detections.isEmpty() -> "Scanning offline · minimum ${(settings.threshold * 100).toInt()}%"
         else -> "Detected ${detections.size} object${if (detections.size == 1) "" else "s"} · on device"
     }
 
@@ -158,7 +168,7 @@ fun CameraPanel(modifier: Modifier = Modifier, vrMode: Boolean = false) {
             Text(
                 text = status,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(14.dp)
-                    .background(Color(0xDD0A1110), RoundedCornerShape(12.dp))
+                    .background(Color(0xDD0A1422), RoundedCornerShape(12.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 color = if (cameraError != null || detectorError != null) Color(0xFFFFB4AB) else Color.White,
                 style = MaterialTheme.typography.bodySmall,
@@ -177,7 +187,7 @@ private fun StereoEye(
     hasError: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.clip(RoundedCornerShape(0.dp)).background(Color(0xFF111C19))) {
+    Box(modifier.clip(RoundedCornerShape(0.dp)).background(Color(0xFF122034))) {
         if (frame != null) {
             Image(
                 bitmap = frame.asImageBitmap(),
@@ -195,7 +205,7 @@ private fun StereoEye(
         Text(
             text = status,
             modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
-                .background(Color(0xDD0A1110), RoundedCornerShape(8.dp))
+                .background(Color(0xDD0A1422), RoundedCornerShape(8.dp))
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             color = if (hasError) Color(0xFFFFB4AB) else Color.White,
             style = MaterialTheme.typography.labelSmall,
@@ -224,12 +234,12 @@ private fun DetectionOverlay(
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
             val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.rgb(99, 255, 189)
+                color = android.graphics.Color.rgb(103, 237, 250)
                 style = Paint.Style.STROKE
                 strokeWidth = with(density) { 2.dp.toPx() }
             }
             val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.rgb(10, 17, 16)
+                color = android.graphics.Color.rgb(10, 20, 34)
                 style = Paint.Style.FILL
             }
             val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -247,16 +257,18 @@ private fun DetectionOverlay(
                 val labelTop = (top - labelTextSize - with(density) { 8.dp.toPx() }).coerceAtLeast(0f)
                 val padding = with(density) { 5.dp.toPx() }
                 val labelBottom = labelTop + labelTextSize + padding * 2
+                val labelWidth = labelPaint.measureText(label) + padding * 2
+                val labelLeft = left.coerceIn(0f, (size.width - labelWidth).coerceAtLeast(0f))
                 native.drawRoundRect(
-                    left,
+                    labelLeft,
                     labelTop,
-                    left + labelPaint.measureText(label) + padding * 2,
+                    labelLeft + labelWidth,
                     labelBottom,
                     with(density) { 4.dp.toPx() },
                     with(density) { 4.dp.toPx() },
                     backgroundPaint,
                 )
-                native.drawText(label, left + padding, labelTop + labelTextSize + padding / 2f, labelPaint)
+                native.drawText(label, labelLeft + padding, labelTop + labelTextSize + padding / 2f, labelPaint)
             }
         }
     }

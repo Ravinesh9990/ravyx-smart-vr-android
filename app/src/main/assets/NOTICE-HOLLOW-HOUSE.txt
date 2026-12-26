@@ -1,0 +1,9 @@
+The Hollow House
+
+Original environmental sound effects generated with Sound for this project:
+- haunt_ambient.wav: abandoned house wind, creaks and knocks; playback copy has gain adjustment and short edge fades.
+- haunt_chase.wav: running footsteps and spectral pursuit.
+- haunt_scare.wav: door slam and spectral scare.
+
+No music, speech or third-party recordings were requested or used.
+House geometry, ghost artwork, hand diagrams and journey logic are authored in the app source.

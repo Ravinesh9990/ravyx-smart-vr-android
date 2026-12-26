@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Ravyx Smart VR" android:usesCleartextTraffic="false">
+    <application android:icon="@drawable/ravyx_icon" android:roundIcon="@drawable/ravyx_icon" android:theme="@android:style/Theme.Material.NoActionBar" android:label="Ravyx Smart VR" android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
